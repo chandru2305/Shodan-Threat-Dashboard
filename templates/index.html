@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mock Shodan Threat Dashboard</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <style>
+        #map { height: 85vh; width: 100%; }
+        body { margin: 0; font-family: sans-serif; }
+        header {
+            background: #222;
+            color: #fff;
+            padding: 1rem;
+            text-align: center;
+        }
+        .controls {
+            padding: 10px;
+            text-align: center;
+            background: #f4f4f4;
+        }
+        button {
+            margin: 0 10px;
+            padding: 10px 20px;
+            border: none;
+            background: #0077cc;
+            color: white;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        button:hover {
+            background: #005fa3;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h2>🛰️ Shodan-Based Threat Dashboard (Offline / Mock Mode)</h2>
+</header>
+
+<div class="controls">
+    <button onclick="loadDevices()">🔄 Reload Devices</button>
+    <button onclick="downloadCSV()">📥 Export CSV</button>
+</div>
+
+<div id="map"></div>
+
+<script>
+    const map = L.map('map').setView([22.9734, 78.6569], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let markers = [];
+
+    function loadDevices() {
+        // Clear existing markers
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+
+        fetch('/data')
+            .then(res => res.json())
+            .then(data => {
+                data.forEach(device => {
+                    const marker = L.marker([device.lat, device.lon]).addTo(map);
+                    marker.bindPopup(`
+                        <b>IP:</b> ${device.ip}<br>
+                        <b>Port:</b> ${device.port}<br>
+                        <b>Service:</b> ${device.service}<br>
+                        <b>Org:</b> ${device.org}
+                    `);
+                    markers.push(marker);
+                });
+            })
+            .catch(err => alert("Failed to load device data"));
+    }
+
+    function downloadCSV() {
+        fetch('/export')
+            .then(response => response.blob())
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'devices.csv';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            })
+            .catch(() => alert("Failed to download CSV"));
+    }
+
+    loadDevices(); // Load map markers on page load
+</script>
+
+</body>
+</html>
